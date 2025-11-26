@@ -3,13 +3,13 @@ from PySide6.QtWidgets import (
     QGridLayout, QVBoxLayout, QHBoxLayout, QRadioButton,
     QTableWidget, QTableWidgetItem, QMessageBox, QGroupBox
 )
-from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtGui import QFont, QPixmap, QImage
 from PySide6.QtCore import Qt, QThread, Signal
 import mysql.connector
 import cv2
 import os
 
-# === Thread class for capturing face images ===
+# ================= Capture Thread =================
 class CaptureThread(QThread):
     update_frame = Signal(QPixmap)
     finished = Signal(str)
@@ -41,6 +41,7 @@ class CaptureThread(QThread):
 
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             faces = face_classifier.detectMultiScale(gray, 1.3, 5)
+
             for (x, y, w, h) in faces:
                 img_id += 1
                 face = frame[y:y+h, x:x+w]
@@ -49,21 +50,21 @@ class CaptureThread(QThread):
                 filename_path = f"data/user.{self.student_id}.{img_id}.jpg"
                 cv2.imwrite(filename_path, face_gray)
 
+                # Convert to QPixmap
                 rgb_image = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
                 h, w, ch = rgb_image.shape
                 bytes_per_line = ch * w
-                qt_img = QPixmap.fromImage(
-                    QPixmap.fromImage(QPixmap.fromImage(QPixmap.fromImage(QPixmap(rgb_image))))
-                )
-                self.update_frame.emit(QPixmap.fromImage(QPixmap(rgb_image)))
+                qt_image = QImage(rgb_image.data, w, h, bytes_per_line, QImage.Format_RGB888)
+                pixmap = QPixmap.fromImage(qt_image)
+                self.update_frame.emit(pixmap)
+
             if img_id >= 100:
                 break
 
         cap.release()
         self.finished.emit("Dataset generation completed")
 
-
-# === Main Student Dialog ===
+# ================= Student Dialog =================
 class Student(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -75,11 +76,12 @@ class Student(QDialog):
         self.init_ui()
         self.fetch_data()
 
+    # ---------- UI Setup ----------
     def init_ui(self):
         main_layout = QHBoxLayout()
         self.setLayout(main_layout)
 
-        # === Left: Student Form ===
+        # ===== Left: Student Form =====
         left_layout = QVBoxLayout()
         main_layout.addLayout(left_layout, 40)
 
@@ -157,7 +159,7 @@ class Student(QDialog):
         self.btn_reset.clicked.connect(self.reset_data)
         self.btn_take_photo.clicked.connect(self.generate_dataset)
 
-        # === Right: Table & Camera Preview ===
+        # ===== Right: Table & Camera Preview =====
         right_layout = QVBoxLayout()
         main_layout.addLayout(right_layout, 60)
 
@@ -189,7 +191,7 @@ class Student(QDialog):
         self.camera_label.setStyleSheet("background-color: #000000; border-radius: 10px;")
         right_layout.addWidget(self.camera_label, alignment=Qt.AlignCenter)
 
-    # === Database Methods ===
+    # ---------- Database Methods ----------
     def db_connection(self):
         return mysql.connector.connect(
             host="localhost",
@@ -307,7 +309,7 @@ class Student(QDialog):
         self.radio_no.setChecked(True)
         self.camera_label.clear()
 
-    # === Dataset Generation ===
+    # ---------- Dataset Generation ----------
     def generate_dataset(self):
         if not self.var_id.text():
             QMessageBox.warning(self, "Error", "Student ID required!")

@@ -1,13 +1,14 @@
 from PySide6.QtWidgets import (
     QDialog, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
-    QProgressBar, QGroupBox, QGridLayout
+    QProgressBar, QGroupBox, QGridLayout, QMessageBox
 )
-from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtGui import QFont, QPixmap, QImage
 from PySide6.QtCore import Qt, QThread, Signal
 import cv2
 import numpy as np
 import os
 from PIL import Image
+
 
 class TrainThread(QThread):
     update_image = Signal(QPixmap)
@@ -19,12 +20,18 @@ class TrainThread(QThread):
         self.faces = []
         self.ids = []
         self.index = 0
-        self.image_paths = [os.path.join(self.data_dir, f) for f in os.listdir(self.data_dir)]
+        self.image_paths = [
+            os.path.join(self.data_dir, f)
+            for f in os.listdir(self.data_dir)
+            if f.lower().endswith((".jpg", ".jpeg", ".png"))
+        ]
 
     def run(self):
         if not self.image_paths:
             self.finished.emit("No images found in 'data' folder!")
             return
+
+        total_images = len(self.image_paths)
 
         for path in self.image_paths:
             try:
@@ -34,11 +41,16 @@ class TrainThread(QThread):
                 self.faces.append(img_np)
                 self.ids.append(student_id)
 
+                # Resize for preview
                 img_resized = img.resize((300, 300))
-                qt_image = QPixmap.fromImage(QPixmap(img_resized))
-                self.update_image.emit(qt_image)
+                img_data = img_resized.tobytes("raw", "L")
+                qt_image = QImage(img_data, img_resized.width, img_resized.height, QImage.Format_Grayscale8)
+                self.update_image.emit(QPixmap.fromImage(qt_image))
+
+                self.index += 1
                 self.msleep(50)
-            except Exception:
+            except Exception as e:
+                print(f"Skipping {path}: {e}")
                 continue
 
         try:
@@ -146,7 +158,6 @@ class Train(QDialog):
         if self.thread.image_paths:
             value = self.thread.index / len(self.thread.image_paths) * 100
             self.progress_bar.setValue(int(value))
-            self.thread.index += 1
 
     def training_finished(self, msg):
         self.progress_bar.setValue(100)

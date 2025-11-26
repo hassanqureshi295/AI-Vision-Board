@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QGridLayout, QFrame
+    QPushButton, QGridLayout
 )
 from PySide6.QtGui import QFont, QCursor
 from PySide6.QtCore import Qt
@@ -12,9 +12,10 @@ from student import Student
 from train import Train
 from face_recognition import FR
 from chatbot import ChatBot
-from gestures import HandGestureApp
+from gestures import HandGestureApp  # New real-time gesture module
 from voice_chat import VoiceChatBot
 from object_detection import ObjectDetectionWindow
+
 
 class FaceRecognitionSystem(QMainWindow):
     def __init__(self):
@@ -108,7 +109,6 @@ class FaceRecognitionSystem(QMainWindow):
         """)
         exit_btn.clicked.connect(self.close)
 
-        # Place the button on the top-right corner
         exit_layout = QHBoxLayout()
         exit_layout.addStretch()
         exit_layout.addWidget(exit_btn)
@@ -135,9 +135,8 @@ class FaceRecognitionSystem(QMainWindow):
         self.cb_window.show()
 
     def hand_gestures(self):
-        cfg_path = "models/hand/yolov3-hand.cfg"
-        weights_path = "models/hand/yolov3-hand.weights"
-        self.hg_window = HandGestureApp(cfg_path, weights_path)
+        # New YOLOv8 real-time gesture app
+        self.hg_window = HandGestureApp()
         self.hg_window.show()
 
     def voice_chat(self):
